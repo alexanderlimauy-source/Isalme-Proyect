@@ -1,5 +1,5 @@
 import { obtenerProductos, iniciarSesion, registrarUsuario, crearPedido, obtenerResumenAdmin, obtenerClientesAdmin, obtenerProveedoresAdmin, obtenerComprasAdmin, crearCompraAdmin, actualizarCompraAdmin, actualizarProductoCompraAdmin, borrarCompraAdmin, subirFacturaCompraAdmin, borrarFacturaCompraAdmin, crearProveedorAdmin, actualizarProveedorAdmin, cambiarEstadoProveedorAdmin, obtenerProductosAdmin, crearProductoAdmin, actualizarProductoAdmin, actualizarImagenesProductoAdmin, cambiarEstadoProductoAdmin, borrarProductoAdmin, subirImagenesProductoAdmin } from "./services/api";
-import { obtenerPedidosAdmin, obtenerDepartamentosAdmin, obtenerLocalidadesAdmin, obtenerSugerenciasDireccion } from "./services/api";
+import { obtenerPedidosAdmin, obtenerDepartamentosAdmin, obtenerLocalidadesAdmin, obtenerPuntosRetiroAdmin, obtenerSugerenciasDireccion } from "./services/api";
 import React,{useEffect,useState} from 'react';
 import{createRoot}from'react-dom/client';
 import{createPortal}from'react-dom';
@@ -359,7 +359,7 @@ function AdminSidebarToggle(){
 }
 
 function AdminOrdersGrid(){
- const [active,setActive]=useState(false),[target,setTarget]=useState(null),[pedidos,setPedidos]=useState([]),[productos,setProductos]=useState([]),[departamentos,setDepartamentos]=useState([]),[localidades,setLocalidades]=useState([]),[modal,setModal]=useState(false),[error,setError]=useState('');
+ const [active,setActive]=useState(false),[target,setTarget]=useState(null),[pedidos,setPedidos]=useState([]),[productos,setProductos]=useState([]),[departamentos,setDepartamentos]=useState([]),[localidades,setLocalidades]=useState([]),[puntosRetiro,setPuntosRetiro]=useState([]),[modal,setModal]=useState(false),[error,setError]=useState('');
  const [form,setForm]=useState({name:'',email:'',phone:'',address:'',productId:'',quantity:'1',payment:'pendiente'});
  const user=load('u',null);
  useEffect(()=>{
@@ -377,7 +377,7 @@ function AdminOrdersGrid(){
   if(!active||user?.rol!=='admin'||!user?.token){setTarget(null);return}
   const node=document.querySelector('.admin-screen');
   if(node)setTarget(node);
-  Promise.all([obtenerPedidosAdmin(user.token),obtenerProductosAdmin(user.token),obtenerDepartamentosAdmin(user.token)]).then(([orders,products,departments])=>{setPedidos(orders);setProductos(products.filter(product=>Number(product.stock)>0&&product.activo!==false));setDepartamentos(departments)}).catch(error=>setError(error.message));
+  Promise.all([obtenerPedidosAdmin(user.token),obtenerProductosAdmin(user.token),obtenerDepartamentosAdmin(user.token),obtenerPuntosRetiroAdmin(user.token)]).then(([orders,products,departments,pickupPoints])=>{setPedidos(orders);setProductos(products.filter(product=>Number(product.stock)>0&&product.activo!==false));setDepartamentos(departments);setPuntosRetiro(pickupPoints)}).catch(error=>setError(error.message));
  },[active,user?.rol,user?.token]);
  useEffect(()=>{
   const placeholder=[...document.querySelectorAll('.admin-screen .admin-section-card')].find(node=>node.querySelector('h2')?.textContent.trim()==='Pedidos');
@@ -404,10 +404,15 @@ function AdminOrdersGrid(){
    envioBloque.className='shipping-fields';
    envioBloque.innerHTML='<label>Departamento<select name="departmentId" required><option value="">Seleccionar departamento</option>'+departamentos.map(departamento=>'<option value="'+departamento.id+'">'+departamento.nombre+'</option>').join('')+'</select></label><label>Localidad<select name="localityId" required disabled><option value="">Seleccionar localidad</option></select></label><label>Dirección<input name="street" required></label><div class="address-number-fields"><label>Número<input name="door" required></label><label>AP<input name="apartment"></label></div><label>Complemento / referencias<textarea name="addressExtra"></textarea></label>';
    formulario.insertBefore(envioBloque,direccionOriginal);
+   const retiroBloque=document.createElement('div');
+   retiroBloque.className='pickup-fields';
+   retiroBloque.innerHTML='<label>Punto de retiro<select name="pickupPointId"><option value="">Seleccionar punto de retiro</option>'+puntosRetiro.map(punto=>'<option value="'+punto.id+'">'+punto.nombre+' — '+punto.calle+' '+punto.numero+' ('+punto.localidad+')</option>').join('')+'</select></label>';
+   formulario.insertBefore(retiroBloque,envioBloque);
    const inputDireccion=direccionOriginal?.querySelector('input[name="address"]');
    if(direccionOriginal) direccionOriginal.hidden=true;
    if(inputDireccion) inputDireccion.required=false;
    const selectorEntrega=tipoEntrega.querySelector('select');
+   const selectorPuntoRetiro=retiroBloque.querySelector('select[name="pickupPointId"]');
    const selectorDepartamento=envioBloque.querySelector('select[name="departmentId"]');
    const selectorLocalidad=envioBloque.querySelector('select[name="localityId"]');
    const inputCalle=envioBloque.querySelector('input[name="street"]');
@@ -462,7 +467,7 @@ function AdminOrdersGrid(){
    inputCalle.addEventListener('input',()=>{clearTimeout(temporizadorSugerencias);temporizadorSugerencias=setTimeout(buscarSugerencias,350)});
    inputCalle.addEventListener('blur',()=>setTimeout(ocultarSugerencias,150));
    selectorLocalidad.addEventListener('change',buscarSugerencias);
-   const actualizarEntrega=()=>{const esEnvio=selectorEntrega.value==='envio';envioBloque.hidden=!esEnvio;envioBloque.querySelectorAll('input,select').forEach(campo=>{campo.required=esEnvio});if(direccionOriginal)direccionOriginal.hidden=true};
+   const actualizarEntrega=()=>{const esEnvio=selectorEntrega.value==='envio';envioBloque.hidden=!esEnvio;retiroBloque.hidden=esEnvio;envioBloque.querySelectorAll('input,select').forEach(campo=>{campo.required=esEnvio});selectorPuntoRetiro.required=!esEnvio;if(direccionOriginal)direccionOriginal.hidden=true};
    selectorEntrega.addEventListener('change',actualizarEntrega);
    selectorDepartamento.addEventListener('change',async()=>{selectorLocalidad.disabled=true;selectorLocalidad.innerHTML='<option value="">Cargando localidades...</option>';if(!selectorDepartamento.value)return;try{const lista=await obtenerLocalidadesAdmin(user.token,selectorDepartamento.value);selectorLocalidad.innerHTML='<option value="">Seleccionar localidad</option>'+lista.map(localidad=>'<option value="'+localidad.id+'">'+localidad.nombre+'</option>').join('');selectorLocalidad.disabled=false}catch(error){selectorLocalidad.innerHTML='<option value="">No se pudieron cargar</option>'}});
    actualizarEntrega();
@@ -483,15 +488,15 @@ function AdminOrdersGrid(){
    lineas.append(agregarProducto);
    formulario.insertBefore(productosBloque,formulario.querySelector('select[name="payment"]').closest('label'));
    agregarProducto.addEventListener('click',()=>{const nuevaProducto=productoLabel.cloneNode(true),nuevaCantidad=cantidadLabel.cloneNode(true);nuevaProducto.querySelector('select').value='';nuevaCantidad.querySelector('input').value='1';lineas.append(nuevaProducto,nuevaCantidad)});
-   formulario.addEventListener('submit',async event=>{event.preventDefault();event.stopImmediatePropagation();const datos=new FormData(formulario);const ids=datos.getAll('productId'),cantidades=datos.getAll('quantity'),items=ids.map((id,index)=>({id:Number(id),quantity:Number(cantidades[index])})).filter(item=>item.id&&Number.isInteger(item.quantity)&&item.quantity>0);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';if(!items.length){errorFormulario.textContent='Agregá al menos un producto válido.';return}try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),payment:datos.get('payment'),items});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}},true);
-   fondo.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const datos=new FormData(event.currentTarget);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),payment:datos.get('payment'),items:[{id:Number(datos.get('productId')),quantity:Number(datos.get('quantity'))}]});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}});
+   formulario.addEventListener('submit',async event=>{event.preventDefault();event.stopImmediatePropagation();const datos=new FormData(formulario);const ids=datos.getAll('productId'),cantidades=datos.getAll('quantity'),items=ids.map((id,index)=>({id:Number(id),quantity:Number(cantidades[index])})).filter(item=>item.id&&Number.isInteger(item.quantity)&&item.quantity>0);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';if(!items.length){errorFormulario.textContent='Agregá al menos un producto válido.';return}try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),pickupPointId:Number(datos.get('pickupPointId')),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),payment:datos.get('payment'),items});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}},true);
+   fondo.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const datos=new FormData(event.currentTarget);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),pickupPointId:Number(datos.get('pickupPointId')),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),payment:datos.get('payment'),items:[{id:Number(datos.get('productId')),quantity:Number(datos.get('quantity'))}]});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}});
    document.body.append(fondo);
    fondo.querySelector('input[name="name"]').focus();
   };
   const click=event=>{if(event.target.closest?.('.add-order-button'))abrir()};
   document.addEventListener('click',click);
   return()=>document.removeEventListener('click',click);
- },[active,target,productos,user?.token]);
+ },[active,target,productos,puntosRetiro,user?.token]);
  if(!active||!target)return null;
  const fecha=valor=>valor?new Date(valor).toLocaleString('es-UY',{dateStyle:'short',timeStyle:'short'}):'—';
  const guardarPedido=async event=>{event.preventDefault();setError('');const item={id:Number(form.productId),quantity:Number(form.quantity)};if(!form.name.trim()||!/^\S+@\S+\.\S+$/.test(form.email)||!form.phone.trim()||!form.address.trim()||!item.id||!Number.isInteger(item.quantity)||item.quantity<1)return setError('Completá los datos del cliente y seleccioná un producto válido.');try{await crearPedido({token:user.token,name:form.name,email:form.email,phone:form.phone,address:form.address,payment:form.payment,items:[item]});setModal(false);setForm({name:'',email:'',phone:'',address:'',productId:'',quantity:'1',payment:'pendiente'});setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){setError(error.message)}};

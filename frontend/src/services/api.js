@@ -63,6 +63,7 @@ export function obtenerClientesAdmin(token) { return adminFetch("/clientes", tok
 export function obtenerPedidosAdmin(token) { return adminFetch("/pedidos", token); }
 export function obtenerDepartamentosAdmin(token) { return adminFetch("/departamentos", token); }
 export function obtenerLocalidadesAdmin(token, departamentoId) { return adminFetch(`/localidades?departamento_id=${encodeURIComponent(departamentoId)}`, token); }
+export function obtenerPuntosRetiroAdmin(token) { return adminFetch("/puntos-retiro", token); }
 export async function obtenerSugerenciasDireccion(texto) {
   const respuesta = await fetch(`https://direcciones.ide.uy/api/v0/geocode/SugerenciaCalleCompleta?entrada=${encodeURIComponent(texto)}`);
   if (!respuesta.ok) throw new Error("No se pudieron obtener sugerencias de dirección");

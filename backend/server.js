@@ -197,7 +197,8 @@ const ensureShipmentsTable = async () => {
     INSERT INTO envios (pedido_id, direccion_completa, estado_envio)
     SELECT p.id, p.direccion, 'pendiente'
     FROM pedidos p
-    WHERE NOT EXISTS (SELECT 1 FROM envios e WHERE e.pedido_id = p.id)
+    WHERE p.tipo_entrega <> 'retiro'
+      AND NOT EXISTS (SELECT 1 FROM envios e WHERE e.pedido_id = p.id)
   `);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_envios_estado ON envios (estado_envio)`);
 };
@@ -294,6 +295,34 @@ const ensureLocalitiesTable = async () => {
       console.warn(`No se pudieron cargar las localidades de ${departamento.nombre}: ${error.message}`);
     }
   }
+};
+
+const ensurePickupPointsTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS puntos_retiro (
+      id SERIAL PRIMARY KEY,
+      nombre TEXT NOT NULL,
+      departamento_id INTEGER NOT NULL REFERENCES departamentos(id),
+      localidad_id INTEGER NOT NULL REFERENCES localidades(id),
+      calle TEXT NOT NULL,
+      numero TEXT NOT NULL,
+      apartamento TEXT,
+      activo BOOLEAN NOT NULL DEFAULT TRUE,
+      fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  await pool.query(`ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS punto_retiro_id INTEGER REFERENCES puntos_retiro(id)`);
+};
+
+const ensureRetirementsTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS retiros (
+      id SERIAL PRIMARY KEY,
+      pedido_id INTEGER NOT NULL UNIQUE REFERENCES pedidos(id) ON DELETE CASCADE,
+      punto_retiro_id INTEGER NOT NULL REFERENCES puntos_retiro(id),
+      fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
 };
 
 const ensureCategoryNames = async () => {
@@ -452,15 +481,30 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
   const tipoEntrega = req.body?.deliveryType === "retiro" ? "retiro" : "envio";
   const departamentoId = Number(req.body?.departmentId);
   const localidadId = Number(req.body?.localityId);
+  const puntoRetiroId = Number(req.body?.pickupPointId);
   const calle = String(req.body?.street || req.body?.address || "").trim();
   const numeroPuerta = String(req.body?.door || "").trim();
   const apartamento = String(req.body?.apartment || "").trim();
   const observacionesEnvio = String(req.body?.addressExtra || "").trim();
-  const direccion = tipoEntrega === "retiro" ? "Retiro en local" : [calle, numeroPuerta, apartamento ? `AP ${apartamento}` : ""].filter(Boolean).join(" ");
+  let puntoRetiro = null;
+  if (tipoEntrega === "retiro" && Number.isInteger(puntoRetiroId)) {
+    const resultadoPunto = await pool.query(
+      `SELECT pr.id, pr.nombre, pr.calle, pr.numero, pr.apartamento, d.nombre AS departamento, l.nombre AS localidad
+       FROM puntos_retiro pr
+       JOIN departamentos d ON d.id = pr.departamento_id
+       JOIN localidades l ON l.id = pr.localidad_id
+       WHERE pr.id = $1 AND pr.activo = TRUE`,
+      [puntoRetiroId]
+    );
+    puntoRetiro = resultadoPunto.rows[0] || null;
+  }
+  const direccion = tipoEntrega === "retiro"
+    ? puntoRetiro ? [puntoRetiro.calle, puntoRetiro.numero, puntoRetiro.apartamento ? `AP ${puntoRetiro.apartamento}` : "", puntoRetiro.localidad, puntoRetiro.departamento].filter(Boolean).join(", ") : ""
+    : [calle, numeroPuerta, apartamento ? `AP ${apartamento}` : ""].filter(Boolean).join(" ");
   const metodoPago = String(req.body?.payment || "").trim();
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
 
-  if (!nombre || !/^\S+@\S+\.\S+$/.test(email) || !telefono || !direccion || !items.length || (req.body?.deliveryType === "envio" && (!Number.isInteger(departamentoId) || !Number.isInteger(localidadId) || !calle || !numeroPuerta))) {
+  if (!nombre || !/^\S+@\S+\.\S+$/.test(email) || !telefono || !direccion || !items.length || (tipoEntrega === "envio" && (!Number.isInteger(departamentoId) || !Number.isInteger(localidadId) || !calle || !numeroPuerta)) || (tipoEntrega === "retiro" && !puntoRetiro)) {
     return res.status(400).json({ error: "Faltan datos del cliente o del pedido" });
   }
 
@@ -501,11 +545,18 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
     );
     const pedidoId = pedido.rows[0].id;
 
-    await client.query(
-      `INSERT INTO envios (pedido_id, departamento_id, localidad_id, calle, numero_puerta, apartamento, direccion_completa, estado_envio, observaciones)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'pendiente', $8)`,
-      [pedidoId, tipoEntrega === "envio" ? departamentoId : null, tipoEntrega === "envio" ? localidadId : null, tipoEntrega === "envio" ? calle : null, tipoEntrega === "envio" ? numeroPuerta : null, tipoEntrega === "envio" ? apartamento || null : null, direccion, observacionesEnvio || null]
-    );
+    if (tipoEntrega === "retiro") {
+      await client.query(
+        "INSERT INTO retiros (pedido_id, punto_retiro_id) VALUES ($1, $2)",
+        [pedidoId, puntoRetiro.id]
+      );
+    } else {
+      await client.query(
+        `INSERT INTO envios (pedido_id, departamento_id, localidad_id, calle, numero_puerta, apartamento, direccion_completa, estado_envio, observaciones)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pendiente', $8)`,
+        [pedidoId, departamentoId, localidadId, calle, numeroPuerta, apartamento || null, direccion, observacionesEnvio || null]
+      );
+    }
 
     for (const producto of productos.rows) {
       const cantidad = cantidades.get(producto.id);
@@ -595,11 +646,31 @@ app.get("/api/admin/localidades", requireAuth, requireAdmin, async (req, res) =>
   }
 });
 
+app.get("/api/admin/puntos-retiro", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const resultado = await pool.query(`
+      SELECT pr.id, pr.nombre, pr.departamento_id, pr.localidad_id,
+             d.nombre AS departamento, l.nombre AS localidad,
+             pr.calle, pr.numero, pr.apartamento
+      FROM puntos_retiro pr
+      JOIN departamentos d ON d.id = pr.departamento_id
+      JOIN localidades l ON l.id = pr.localidad_id
+      WHERE pr.activo = TRUE
+      ORDER BY pr.nombre
+    `);
+    res.json(resultado.rows);
+  } catch (error) {
+    res.status(500).json({ error: "No se pudieron cargar los puntos de retiro" });
+  }
+});
+
 app.get("/api/admin/pedidos", requireAuth, requireAdmin, async (req, res) => {
   try {
     const resultado = await pool.query(`
       SELECT pe.id, pe.usuario_id, pe.nombre_cliente, pe.email_cliente, pe.telefono,
              pe.direccion, pe.tipo_entrega, pe.estado, pe.total, pe.fecha,
+             re.id AS retiro_id, re.punto_retiro_id,
+             pr.nombre AS punto_retiro_nombre,
              en.id AS envio_id, en.departamento, en.ciudad, en.calle,
              en.numero_puerta, en.apartamento, en.direccion_completa, en.codigo_postal,
              en.latitud, en.longitud, en.estado_envio, en.empresa,
@@ -620,6 +691,8 @@ app.get("/api/admin/pedidos", requireAuth, requireAdmin, async (req, res) => {
                WHERE d.pedido_id = pe.id
              ), '[]'::json) AS productos
       FROM pedidos pe
+      LEFT JOIN retiros re ON re.pedido_id = pe.id
+      LEFT JOIN puntos_retiro pr ON pr.id = re.punto_retiro_id
       LEFT JOIN envios en ON en.pedido_id = pe.id
       LEFT JOIN LATERAL (
         SELECT metodo, estado
@@ -1315,6 +1388,8 @@ const PORT = process.env.PORT || 3000;
 ensureProductImagesTable()
   .then(ensureDepartmentsTable)
   .then(ensureLocalitiesTable)
+  .then(ensurePickupPointsTable)
+  .then(ensureRetirementsTable)
   .then(ensureShipmentsTable)
   .then(ensureCategoryNames)
   .then(ensurePurchaseChannelConstraint)

@@ -159,6 +159,8 @@ h2{font-size:1.8rem;margin:0 0 24px;letter-spacing:-.02em;font-weight:700}
 .product-edit-form h3{margin:0}
 .product-edit-form textarea{min-height:72px;resize:vertical}
 .shipping-fields{display:grid;gap:10px;padding:12px;border:1px solid color-mix(in srgb,var(--line,#ddd) 75%,transparent);border-radius:10px;background:color-mix(in srgb,var(--surface,#fff) 92%,#eee)}
+.shipping-fields[hidden]{display:none}
+.pickup-fields[hidden]{display:none}
 .address-number-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .address-suggestions{display:grid;gap:4px;margin-top:5px;position:relative;z-index:2}
 .address-suggestion{padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:7px;background:var(--surface,#fff);color:inherit;text-align:left;cursor:pointer}
