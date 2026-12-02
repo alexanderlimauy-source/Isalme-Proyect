@@ -247,7 +247,7 @@ function AdminLogout(){
 }
 
 function AdminSidebar(){
- const [visible,setVisible]=useState(['admin','inicio','tienda'].includes(location.hash.slice(1)));
+ const [visible,setVisible]=useState(['admin','inicio','tienda'].includes(location.hash.slice(1)||'inicio'));
  const [target,setTarget]=useState(null);
  const [collapsed,setCollapsed]=useState(false);
  const user=load('u',null);
@@ -263,7 +263,7 @@ function AdminSidebar(){
   ventas:<><path d="M4 19V5M4 19h16"/><path d="m7 15 3-4 3 2 5-7"/></>,
   envios:<><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></>
  };
- useEffect(()=>{const change=()=>setVisible(['admin','inicio','tienda'].includes(location.hash.slice(1)));change();window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
+ useEffect(()=>{const change=()=>setVisible(['admin','inicio','tienda'].includes(location.hash.slice(1)||'inicio'));change();window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
  useEffect(()=>{const goToAdmin=event=>{if(location.hash.slice(1)!=='admin'){location.hash='admin';window.setTimeout(()=>window.dispatchEvent(new CustomEvent('admin-section',{detail:event.detail})),0)}};window.addEventListener('admin-section',goToAdmin);return()=>window.removeEventListener('admin-section',goToAdmin)},[]);
  useEffect(()=>{const normalizar=texto=>String(texto||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const activar=event=>{document.querySelectorAll('.admin-sidebar-button').forEach(button=>button.classList.toggle('is-active',normalizar(button.textContent)===normalizar(event.detail)||button.dataset.section===event.detail))};window.addEventListener('admin-section',activar);return()=>window.removeEventListener('admin-section',activar)},[]);
  useEffect(()=>{
@@ -278,11 +278,11 @@ function AdminSidebar(){
 }
 
 function UserSidebar(){
- const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)));
+ const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)||'inicio'));
  const [target,setTarget]=useState(null);
  const [user,setUser]=useState(()=>load('u',null));
  const categorias=categoriasDisponibles.map((nombre,indice)=>[String(indice),nombre]);
- useEffect(()=>{const change=()=>{setVisible(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)));setUser(load('u',null))};change();window.addEventListener('hashchange',change);window.addEventListener('storage',change);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('storage',change)}},[]);
+ useEffect(()=>{const change=()=>{setVisible(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)||'inicio'));setUser(load('u',null))};change();window.addEventListener('hashchange',change);window.addEventListener('storage',change);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('storage',change)}},[]);
  useEffect(()=>{
   if(!visible){setTarget(null);return}
   const find=()=>{const node=document.body;if(node){setTarget(node);return true}return false};
@@ -297,10 +297,10 @@ function UserSidebar(){
 }
 
 function BrandSidebarButton(){
- const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)));
+ const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)||'inicio'));
  const [target,setTarget]=useState(null);
  const [user,setUser]=useState(()=>load('u',null));
- useEffect(()=>{const change=()=>{setVisible(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)));setUser(load('u',null))};change();window.addEventListener('hashchange',change);window.addEventListener('storage',change);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('storage',change)}},[]);
+ useEffect(()=>{const change=()=>{setVisible(['admin','inicio','tienda','ingresar','by-isalme'].includes(location.hash.slice(1)||'inicio'));setUser(load('u',null))};change();window.addEventListener('hashchange',change);window.addEventListener('storage',change);return()=>{window.removeEventListener('hashchange',change);window.removeEventListener('storage',change)}},[]);
  useEffect(()=>{
   if(!visible){setTarget(null);return}
   const find=()=>{const node=document.querySelector('.admin-sidebar');if(node){setTarget(node);return true}return false};
@@ -313,10 +313,10 @@ function BrandSidebarButton(){
 }
 
 function AdminStoreButton(){
- const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)));
+ const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)||'inicio'));
  const [target,setTarget]=useState(null);
  const user=load('u',null);
- useEffect(()=>{const change=()=>setVisible(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)));change();window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
+ useEffect(()=>{const change=()=>setVisible(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)||'inicio'));change();window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
  useEffect(()=>{
   if(!visible){setTarget(null);return}
   const find=()=>{const node=document.querySelector('.admin-sidebar');if(node){setTarget(node);return true}return false};
@@ -329,11 +329,11 @@ function AdminStoreButton(){
 }
 
 function AdminSidebarToggle(){
- const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)));
+ const [visible,setVisible]=useState(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)||'inicio'));
  const [target,setTarget]=useState(null);
  const [collapsed,setCollapsed]=useState(true);
  const user=load('u',null);
- useEffect(()=>{const change=()=>setVisible(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)));window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
+ useEffect(()=>{const change=()=>setVisible(['admin','inicio','tienda','ingresar'].includes(location.hash.slice(1)||'inicio'));window.addEventListener('hashchange',change);return()=>window.removeEventListener('hashchange',change)},[]);
  useEffect(()=>{
   if(!visible){setTarget(null);return}
   const find=()=>{const node=document.querySelector('.admin-sidebar');if(node){setTarget(node);return true}return false};
@@ -692,8 +692,8 @@ function AdminApp(){
   panel.innerHTML='<h2>Proveedores</h2><div class="provider-grid provider-grid-head"><b>Nombre</b><b>RUT</b><b>Teléfono</b><b>Email</b><b>Dirección</b><b>Observaciones</b><b>Estado</b><b>Acciones</b></div>'+(proveedores.length?proveedores.map(proveedor=>'<div class="provider-grid provider-grid-row"><span><b>'+ (proveedor.nombre||'—') +'</b></span><span>'+(proveedor.rut||'—')+'</span><span>'+(proveedor.telefono||'—')+'</span><span>'+(proveedor.email||'—')+'</span><span>'+(proveedor.direccion||'—')+'</span><span>'+(proveedor.observaciones||'—')+'</span><span class="product-status '+(proveedor.activo?'is-active':'is-inactive')+'">'+(proveedor.activo?'Activo':'Inactivo')+'</span><span><button type="button" class="btn s state-toggle '+(proveedor.activo?'is-inactive':'is-active')+'" data-toggle-provider="'+proveedor.id_proveedor+'">'+(proveedor.activo?'Desactivar':'Activar')+'</button></span></div>').join(''):'<p class="muted">No hay proveedores registrados.</p>');
   const botonAgregar=document.createElement('button');botonAgregar.type='button';botonAgregar.className='btn add-provider-button';botonAgregar.textContent='Agregar proveedor';panel.querySelector('h2')?.after(botonAgregar);panel.querySelector('h2')?.remove();
   const abrirFormulario=()=>{const fondo=document.createElement('div');fondo.className='modal-backdrop';fondo.innerHTML='<div class="product-modal provider-modal" role="dialog" aria-modal="true" aria-labelledby="add-provider-title"><button type="button" class="modal-close" aria-label="Cerrar">×</button><form class="product-edit-form"><h3 id="add-provider-title">Agregar proveedor</h3><label>Nombre<input name="nombre" required></label><label>RUT<input name="rut" required></label><label>Teléfono<input name="telefono"></label><label>Email<input name="email" type="email"></label><label>Dirección<input name="direccion"></label><label>Observaciones<textarea name="observaciones"></textarea></label><p class="err provider-form-error"></p><div class="admin-actions"><button class="btn s" type="submit">Guardar proveedor</button><button class="btn o s" type="button" data-cancelar>Cancelar</button></div></form></div>';
-   const cerrar=()=>fondo.remove();fondo.addEventListener('click',event=>{if(event.target===fondo)cerrar()});fondo.querySelector('.modal-close').addEventListener('click',cerrar);fondo.querySelector('[data-cancelar]').addEventListener('click',cerrar);fondo.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const formulario=new FormData(event.currentTarget);const errorFormulario=fondo.querySelector('.provider-form-error');errorFormulario.textContent='';try{await crearProveedorAdmin(user?.token,{nombre:formulario.get('nombre'),rut:formulario.get('rut'),telefono:formulario.get('telefono'),email:formulario.get('email'),direccion:formulario.get('direccion'),observaciones:formulario.get('observaciones')});cerrar();await cargar()}catch(error){errorFormulario.textContent=error.message}});document.body.append(fondo);fondo.querySelector('input[name="nombre"]').focus()};
-  const abrirEdicion=proveedor=>{const fondo=document.createElement('div');fondo.className='modal-backdrop';fondo.innerHTML='<div class="product-modal provider-modal" role="dialog" aria-modal="true" aria-labelledby="edit-provider-title"><button type="button" class="modal-close" aria-label="Cerrar">×</button><form class="product-edit-form"><h3 id="edit-provider-title">Editar proveedor</h3><label>Nombre<input name="nombre" required></label><label>RUT<input name="rut" required></label><label>Teléfono<input name="telefono"></label><label>Email<input name="email" type="email"></label><label>Dirección<input name="direccion"></label><label>Observaciones<textarea name="observaciones"></textarea></label><p class="err provider-form-error"></p><div class="admin-actions"><button class="btn s" type="submit">Guardar cambios</button><button class="btn o s" type="button" data-cancelar>Cancelar</button></div></form></div>';const formulario=fondo.querySelector('form');formulario.elements.nombre.value=proveedor.nombre||'';formulario.elements.rut.value=proveedor.rut||'';formulario.elements.telefono.value=proveedor.telefono||'';formulario.elements.email.value=proveedor.email||'';formulario.elements.direccion.value=proveedor.direccion||'';formulario.elements.observaciones.value=proveedor.observaciones||'';const cerrar=()=>fondo.remove();fondo.addEventListener('click',event=>{if(event.target===fondo)cerrar()});fondo.querySelector('.modal-close').addEventListener('click',cerrar);fondo.querySelector('[data-cancelar]').addEventListener('click',cerrar);formulario.addEventListener('submit',async event=>{event.preventDefault();const datos=new FormData(formulario);const errorFormulario=fondo.querySelector('.provider-form-error');errorFormulario.textContent='';try{await actualizarProveedorAdmin(user?.token,proveedor.id_proveedor,{nombre:datos.get('nombre'),rut:datos.get('rut'),telefono:datos.get('telefono'),email:datos.get('email'),direccion:datos.get('direccion'),observaciones:datos.get('observaciones')});cerrar();await cargar()}catch(error){errorFormulario.textContent=error.message}});document.body.append(fondo);formulario.elements.nombre.focus()};
+   const cerrar=()=>fondo.remove();fondo.querySelector('.modal-close').addEventListener('click',cerrar);fondo.querySelector('[data-cancelar]').addEventListener('click',cerrar);fondo.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const formulario=new FormData(event.currentTarget);const errorFormulario=fondo.querySelector('.provider-form-error');errorFormulario.textContent='';try{await crearProveedorAdmin(user?.token,{nombre:formulario.get('nombre'),rut:formulario.get('rut'),telefono:formulario.get('telefono'),email:formulario.get('email'),direccion:formulario.get('direccion'),observaciones:formulario.get('observaciones')});cerrar();await cargar()}catch(error){errorFormulario.textContent=error.message}});document.body.append(fondo);fondo.querySelector('input[name="nombre"]').focus()};
+  const abrirEdicion=proveedor=>{const fondo=document.createElement('div');fondo.className='modal-backdrop';fondo.innerHTML='<div class="product-modal provider-modal" role="dialog" aria-modal="true" aria-labelledby="edit-provider-title"><button type="button" class="modal-close" aria-label="Cerrar">×</button><form class="product-edit-form"><h3 id="edit-provider-title">Editar proveedor</h3><label>Nombre<input name="nombre" required></label><label>RUT<input name="rut" required></label><label>Teléfono<input name="telefono"></label><label>Email<input name="email" type="email"></label><label>Dirección<input name="direccion"></label><label>Observaciones<textarea name="observaciones"></textarea></label><p class="err provider-form-error"></p><div class="admin-actions"><button class="btn s" type="submit">Guardar cambios</button><button class="btn o s" type="button" data-cancelar>Cancelar</button></div></form></div>';const formulario=fondo.querySelector('form');formulario.elements.nombre.value=proveedor.nombre||'';formulario.elements.rut.value=proveedor.rut||'';formulario.elements.telefono.value=proveedor.telefono||'';formulario.elements.email.value=proveedor.email||'';formulario.elements.direccion.value=proveedor.direccion||'';formulario.elements.observaciones.value=proveedor.observaciones||'';const cerrar=()=>fondo.remove();fondo.querySelector('.modal-close').addEventListener('click',cerrar);fondo.querySelector('[data-cancelar]').addEventListener('click',cerrar);formulario.addEventListener('submit',async event=>{event.preventDefault();const datos=new FormData(formulario);const errorFormulario=fondo.querySelector('.provider-form-error');errorFormulario.textContent='';try{await actualizarProveedorAdmin(user?.token,proveedor.id_proveedor,{nombre:datos.get('nombre'),rut:datos.get('rut'),telefono:datos.get('telefono'),email:datos.get('email'),direccion:datos.get('direccion'),observaciones:datos.get('observaciones')});cerrar();await cargar()}catch(error){errorFormulario.textContent=error.message}});document.body.append(fondo);formulario.elements.nombre.focus()};
   botonAgregar.addEventListener('click',abrirFormulario);
   panel.querySelectorAll('[data-toggle-provider]').forEach(boton=>{const proveedor=proveedores.find(item=>String(item.id_proveedor)===boton.dataset.toggleProvider);if(!proveedor)return;const editar=document.createElement('button');editar.type='button';editar.className='btn s';editar.textContent='Editar';editar.addEventListener('click',()=>abrirEdicion(proveedor));boton.parentElement.prepend(editar)});
   panel.querySelectorAll('[data-toggle-provider]').forEach(boton=>boton.addEventListener('click',async()=>{const proveedor=proveedores.find(item=>String(item.id_proveedor)===boton.dataset.toggleProvider);if(!proveedor)return;try{await cambiarEstadoProveedorAdmin(user?.token,proveedor.id_proveedor,!proveedor.activo);await cargar()}catch(error){setError(error.message)}}));
