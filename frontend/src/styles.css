@@ -347,6 +347,10 @@ h2{font-size:1.8rem;margin:0 0 24px;letter-spacing:-.02em;font-weight:700}
 .perks b{display:block;margin-bottom:4px}.perks span{font-size:.9rem;opacity:.85}
 .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:24px}
 input,select,textarea{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 14px;width:100%;line-height:1.5;transition:border-color .2s,box-shadow .2s}
+.google-address-autocomplete{display:block;width:100%;min-height:48px;margin:0;background-color:var(--bg);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);font-family:Montserrat,system-ui,sans-serif;font-size:1rem;font-style:normal;font-weight:400;line-height:1.5;overflow:visible;transition:border-color .2s,box-shadow .2s}
+.google-address-autocomplete:focus-within{outline:none;border-color:var(--sand);box-shadow:0 0 0 3px rgba(188,144,106,.16)}
+.google-address-map{width:100%;height:230px;margin-top:4px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--soft)}
+.google-address-map[hidden]{display:none}
 textarea{min-height:96px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sand);box-shadow:0 0 0 3px rgba(188,144,106,.16)}
 .bar input{max-width:260px}.bar select{width:auto}

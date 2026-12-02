@@ -486,6 +486,8 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
   const numeroPuerta = String(req.body?.door || "").trim();
   const apartamento = String(req.body?.apartment || "").trim();
   const observacionesEnvio = String(req.body?.addressExtra || "").trim();
+  const latitud = Number(req.body?.latitude);
+  const longitud = Number(req.body?.longitude);
   let puntoRetiro = null;
   if (tipoEntrega === "retiro" && Number.isInteger(puntoRetiroId)) {
     const resultadoPunto = await pool.query(
@@ -552,9 +554,9 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
       );
     } else {
       await client.query(
-        `INSERT INTO envios (pedido_id, departamento_id, localidad_id, calle, numero_puerta, apartamento, direccion_completa, estado_envio, observaciones)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pendiente', $8)`,
-        [pedidoId, departamentoId, localidadId, calle, numeroPuerta, apartamento || null, direccion, observacionesEnvio || null]
+        `INSERT INTO envios (pedido_id, departamento_id, localidad_id, calle, numero_puerta, apartamento, direccion_completa, latitud, longitud, estado_envio, observaciones)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pendiente', $10)`,
+        [pedidoId, departamentoId, localidadId, calle, numeroPuerta, apartamento || null, direccion, Number.isFinite(latitud) ? latitud : null, Number.isFinite(longitud) ? longitud : null, observacionesEnvio || null]
       );
     }
 

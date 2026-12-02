@@ -1,5 +1,6 @@
 import { obtenerProductos, iniciarSesion, registrarUsuario, crearPedido, obtenerResumenAdmin, obtenerClientesAdmin, obtenerProveedoresAdmin, obtenerComprasAdmin, crearCompraAdmin, actualizarCompraAdmin, actualizarProductoCompraAdmin, borrarCompraAdmin, subirFacturaCompraAdmin, borrarFacturaCompraAdmin, crearProveedorAdmin, actualizarProveedorAdmin, cambiarEstadoProveedorAdmin, obtenerProductosAdmin, crearProductoAdmin, actualizarProductoAdmin, actualizarImagenesProductoAdmin, cambiarEstadoProductoAdmin, borrarProductoAdmin, subirImagenesProductoAdmin } from "./services/api";
 import { obtenerPedidosAdmin, obtenerDepartamentosAdmin, obtenerLocalidadesAdmin, obtenerPuntosRetiroAdmin, obtenerSugerenciasDireccion } from "./services/api";
+import { cargarGoogleMaps, cargarGooglePlaces } from "./services/googleMaps";
 import React,{useEffect,useState} from 'react';
 import{createRoot}from'react-dom/client';
 import{createPortal}from'react-dom';
@@ -416,6 +417,16 @@ function AdminOrdersGrid(){
    const selectorDepartamento=envioBloque.querySelector('select[name="departmentId"]');
    const selectorLocalidad=envioBloque.querySelector('select[name="localityId"]');
    const inputCalle=envioBloque.querySelector('input[name="street"]');
+   const coordenadas=document.createElement('div');
+   coordenadas.innerHTML='<input type="hidden" name="latitude"><input type="hidden" name="longitude">';
+   envioBloque.append(coordenadas);
+   const inputLatitud=coordenadas.querySelector('input[name="latitude"]');
+   const inputLongitud=coordenadas.querySelector('input[name="longitude"]');
+   const mapaDireccion=document.createElement('div');
+   mapaDireccion.className='google-address-map';
+   mapaDireccion.hidden=true;
+   mapaDireccion.setAttribute('aria-label','Mapa de la dirección seleccionada');
+   envioBloque.append(mapaDireccion);
    const labelCalle=inputCalle.closest('label');
    const sugerencias=document.createElement('div');
    sugerencias.className='address-suggestions';
@@ -426,6 +437,101 @@ function AdminOrdersGrid(){
    let temporizadorSugerencias=null;
    let consultaSugerencias=0;
    const ocultarSugerencias=()=>{sugerencias.hidden=true;sugerencias.innerHTML=''};
+   const seleccionarOpcion=(selector,valor)=>{
+    if(!valor)return false;
+    const normalizado=normalizarTexto(valor);
+    const opcion=[...selector.options].find(item=>normalizarTexto(item.textContent)===normalizado);
+    if(!opcion)return false;
+    selector.value=opcion.value;
+    selector.dispatchEvent(new Event('change',{bubbles:true}));
+    return true;
+   };
+   let GooglePlace=null;
+   let GoogleAutocompleteSuggestion=null;
+   let GoogleAutocompleteSessionToken=null;
+   let googleSessionToken=null;
+   let googleLocationRestriction=null;
+   let localidadPendienteGoogle=null;
+   let googleMap=null;
+   let googleMarker=null;
+   const actualizarMapa=async(latitud,longitud)=>{
+    const lat=Number(latitud);
+    const lng=Number(longitud);
+    if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+    try{
+     const {Map,AdvancedMarkerElement}=await cargarGoogleMaps()||{};
+     if(!Map)return;
+     mapaDireccion.hidden=false;
+     const posicion={lat,lng};
+     if(!googleMap)googleMap=new Map(mapaDireccion,{center:posicion,zoom:17,mapId:'DEMO_MAP_ID',disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});
+     else googleMap.setCenter(posicion);
+     if(AdvancedMarkerElement){
+      if(!googleMarker)googleMarker=new AdvancedMarkerElement({map:googleMap,position:posicion,title:'Dirección de entrega'});
+      else googleMarker.position=posicion;
+      googleMarker.gmpDraggable=true;
+      if(!googleMarker.__dragConfigured){
+       googleMarker.addEventListener('gmp-dragend',()=>{
+        const position=googleMarker.position;
+        const lat=typeof position?.lat==='function'?position.lat():position?.lat;
+        const lng=typeof position?.lng==='function'?position.lng():position?.lng;
+        if(Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))){inputLatitud.value=lat;inputLongitud.value=lng}
+       });
+       googleMarker.__dragConfigured=true;
+      }
+     }
+    }catch(error){console.warn('No se pudo mostrar el mapa:',error.message)}
+   };
+   let solicitudRestriccion=0;
+   const actualizarRestriccionGoogle=async()=>{
+    if(!GooglePlace)return;
+    const localidad=selectorLocalidad.selectedOptions[0]?.textContent?.trim();
+    const departamento=selectorDepartamento.selectedOptions[0]?.textContent?.trim();
+    const solicitudActual=++solicitudRestriccion;
+    googleLocationRestriction=null;
+    if(!selectorLocalidad.value||!localidad||!departamento)return;
+    try{
+     const respuesta=await GooglePlace.searchByText({
+      textQuery:localidad+', '+departamento+', Uruguay',
+      fields:['location','viewport'],
+      maxResultCount:1,
+      language:'es',
+      region:'uy'
+     });
+     if(solicitudActual!==solicitudRestriccion)return;
+     const lugar=respuesta.places?.[0];
+     if(lugar?.viewport){
+      googleLocationRestriction=lugar.viewport;
+     }else if(lugar?.location){
+      googleLocationRestriction={center:lugar.location,radius:8000};
+     }
+    }catch(error){
+     console.warn('No se pudo restringir Google Maps a la localidad:',error.message);
+    }
+   };   const aplicarPrediccionGoogle=async prediccion=>{
+    const place=prediccion?.toPlace?.();
+    if(!place)return;
+    await place.fetchFields({fields:['addressComponents','location','formattedAddress']});
+    const componentes=Object.fromEntries((place.addressComponents||[]).flatMap(componente=>(componente.types||[]).map(tipo=>[tipo,componente.longText||componente.shortText])));
+    if(componentes.route)inputCalle.value=componentes.route;
+    if(componentes.street_number)envioBloque.querySelector('input[name="door"]').value=componentes.street_number;
+    const departamento=(componentes.administrative_area_level_1||componentes.administrative_area_level_2||'').replace(/^DEPARTAMENTO DE /i,'');
+    const localidad=componentes.locality||componentes.postal_town;
+    localidadPendienteGoogle=localidad||null;
+    if(!seleccionarOpcion(selectorDepartamento,departamento))localidadPendienteGoogle=null;
+    if(place.location){inputLatitud.value=place.location.lat();inputLongitud.value=place.location.lng();actualizarMapa(inputLatitud.value,inputLongitud.value)}
+    googleSessionToken=null;
+    ocultarSugerencias();
+   };
+   const iniciarGooglePlaces=async()=>{
+    try{
+     const {Place,AutocompleteSuggestion,AutocompleteSessionToken}=await cargarGooglePlaces()||{};
+     GooglePlace=Place;
+     GoogleAutocompleteSuggestion=AutocompleteSuggestion;
+     GoogleAutocompleteSessionToken=AutocompleteSessionToken;
+     actualizarRestriccionGoogle();
+    }catch(error){console.warn('Google Maps no disponible:',error.message)}
+   };
+   iniciarGooglePlaces();
    const buscarSugerencias=async()=>{
     const texto=inputCalle.value.trim();
     const localidadSeleccionada=normalizarTexto(selectorLocalidad.selectedOptions[0]?.textContent);
@@ -433,6 +539,25 @@ function AdminOrdersGrid(){
     if(texto.length<3||!selectorLocalidad.value||!localidadSeleccionada||!departamentoSeleccionado){ocultarSugerencias();return}
     const consultaActual=++consultaSugerencias;
     try{
+     if(GoogleAutocompleteSuggestion){
+      if(!googleSessionToken&&GoogleAutocompleteSessionToken)googleSessionToken=new GoogleAutocompleteSessionToken();
+      const respuestaGoogle=await GoogleAutocompleteSuggestion.fetchAutocompleteSuggestions({input:texto,includedRegionCodes:['uy'],locationRestriction:googleLocationRestriction||undefined,sessionToken:googleSessionToken,language:'es',region:'uy'});
+      const predicciones=respuestaGoogle.suggestions?.map(item=>item.placePrediction).filter(Boolean).slice(0,6)||[];
+      if(consultaActual!==consultaSugerencias)return;
+      if(predicciones.length){
+       sugerencias.innerHTML='';
+       predicciones.forEach(prediccion=>{
+        const boton=document.createElement('button');
+        boton.type='button';
+        boton.className='address-suggestion';
+        boton.textContent=prediccion.text?.text||prediccion.mainText?.text||texto;
+        boton.addEventListener('mousedown',event=>{event.preventDefault();aplicarPrediccionGoogle(prediccion).catch(error=>console.warn('No se pudo seleccionar la dirección:',error.message))});
+        sugerencias.append(boton);
+       });
+       sugerencias.hidden=false;
+       return;
+      }
+     }
      let resultados=await obtenerSugerenciasDireccion(texto);
      if(consultaActual!==consultaSugerencias)return;
      const esResultadoValido=resultado=>normalizarTexto(resultado.localidad)===localidadSeleccionada&&normalizarTexto(resultado.departamento)===departamentoSeleccionado&&contieneTerminosBuscados(resultado.calle||resultado.nomVia||resultado.address,texto);
@@ -464,12 +589,12 @@ function AdminOrdersGrid(){
      sugerencias.hidden=false;
     }catch(error){ocultarSugerencias()}
    };
-   inputCalle.addEventListener('input',()=>{clearTimeout(temporizadorSugerencias);temporizadorSugerencias=setTimeout(buscarSugerencias,350)});
+   inputCalle.addEventListener('input',()=>{inputLatitud.value='';inputLongitud.value='';mapaDireccion.hidden=true;clearTimeout(temporizadorSugerencias);temporizadorSugerencias=setTimeout(buscarSugerencias,350)});
    inputCalle.addEventListener('blur',()=>setTimeout(ocultarSugerencias,150));
-   selectorLocalidad.addEventListener('change',buscarSugerencias);
+   selectorLocalidad.addEventListener('change',()=>{buscarSugerencias();actualizarRestriccionGoogle()});
    const actualizarEntrega=()=>{const esEnvio=selectorEntrega.value==='envio';envioBloque.hidden=!esEnvio;retiroBloque.hidden=esEnvio;envioBloque.querySelectorAll('input,select').forEach(campo=>{campo.required=esEnvio});selectorPuntoRetiro.required=!esEnvio;if(direccionOriginal)direccionOriginal.hidden=true};
    selectorEntrega.addEventListener('change',actualizarEntrega);
-   selectorDepartamento.addEventListener('change',async()=>{selectorLocalidad.disabled=true;selectorLocalidad.innerHTML='<option value="">Cargando localidades...</option>';if(!selectorDepartamento.value)return;try{const lista=await obtenerLocalidadesAdmin(user.token,selectorDepartamento.value);selectorLocalidad.innerHTML='<option value="">Seleccionar localidad</option>'+lista.map(localidad=>'<option value="'+localidad.id+'">'+localidad.nombre+'</option>').join('');selectorLocalidad.disabled=false}catch(error){selectorLocalidad.innerHTML='<option value="">No se pudieron cargar</option>'}});
+   selectorDepartamento.addEventListener('change',async()=>{googleLocationRestriction=null;selectorLocalidad.disabled=true;selectorLocalidad.innerHTML='<option value="">Cargando localidades...</option>';if(!selectorDepartamento.value)return;try{const lista=await obtenerLocalidadesAdmin(user.token,selectorDepartamento.value);selectorLocalidad.innerHTML='<option value="">Seleccionar localidad</option>'+lista.map(localidad=>'<option value="'+localidad.id+'">'+localidad.nombre+'</option>').join('');selectorLocalidad.disabled=false;if(localidadPendienteGoogle){const localidad=localidadPendienteGoogle;localidadPendienteGoogle=null;seleccionarOpcion(selectorLocalidad,localidad)}actualizarRestriccionGoogle()}catch(error){selectorLocalidad.innerHTML='<option value="">No se pudieron cargar</option>'}});
    actualizarEntrega();
    const productoLabel=formulario.querySelector('select[name="productId"]').closest('label');
    const cantidadLabel=formulario.querySelector('input[name="quantity"]').closest('label');
@@ -488,8 +613,8 @@ function AdminOrdersGrid(){
    lineas.append(agregarProducto);
    formulario.insertBefore(productosBloque,formulario.querySelector('select[name="payment"]').closest('label'));
    agregarProducto.addEventListener('click',()=>{const nuevaProducto=productoLabel.cloneNode(true),nuevaCantidad=cantidadLabel.cloneNode(true);nuevaProducto.querySelector('select').value='';nuevaCantidad.querySelector('input').value='1';lineas.append(nuevaProducto,nuevaCantidad)});
-   formulario.addEventListener('submit',async event=>{event.preventDefault();event.stopImmediatePropagation();const datos=new FormData(formulario);const ids=datos.getAll('productId'),cantidades=datos.getAll('quantity'),items=ids.map((id,index)=>({id:Number(id),quantity:Number(cantidades[index])})).filter(item=>item.id&&Number.isInteger(item.quantity)&&item.quantity>0);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';if(!items.length){errorFormulario.textContent='Agregá al menos un producto válido.';return}try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),pickupPointId:Number(datos.get('pickupPointId')),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),payment:datos.get('payment'),items});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}},true);
-   fondo.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const datos=new FormData(event.currentTarget);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),pickupPointId:Number(datos.get('pickupPointId')),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),payment:datos.get('payment'),items:[{id:Number(datos.get('productId')),quantity:Number(datos.get('quantity'))}]});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}});
+   formulario.addEventListener('submit',async event=>{event.preventDefault();event.stopImmediatePropagation();const datos=new FormData(formulario);const ids=datos.getAll('productId'),cantidades=datos.getAll('quantity'),items=ids.map((id,index)=>({id:Number(id),quantity:Number(cantidades[index])})).filter(item=>item.id&&Number.isInteger(item.quantity)&&item.quantity>0);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';if(!items.length){errorFormulario.textContent='Agregá al menos un producto válido.';return}try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),pickupPointId:Number(datos.get('pickupPointId')),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),latitude:datos.get('latitude'),longitude:datos.get('longitude'),payment:datos.get('payment'),items});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}},true);
+   fondo.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const datos=new FormData(event.currentTarget);const errorFormulario=fondo.querySelector('.order-form-error');errorFormulario.textContent='';try{await crearPedido({token:user.token,name:datos.get('name'),email:datos.get('email'),phone:datos.get('phone'),address:datos.get('address'),deliveryType:datos.get('deliveryType'),pickupPointId:Number(datos.get('pickupPointId')),departmentId:Number(datos.get('departmentId')),localityId:Number(datos.get('localityId')),street:datos.get('street'),door:datos.get('door'),apartment:datos.get('apartment'),addressExtra:datos.get('addressExtra'),latitude:datos.get('latitude'),longitude:datos.get('longitude'),payment:datos.get('payment'),items:[{id:Number(datos.get('productId')),quantity:Number(datos.get('quantity'))}]});cerrar();setPedidos(await obtenerPedidosAdmin(user.token))}catch(error){errorFormulario.textContent=error.message}});
    document.body.append(fondo);
    fondo.querySelector('input[name="name"]').focus();
   };
