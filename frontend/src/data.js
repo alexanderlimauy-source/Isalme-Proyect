@@ -44,6 +44,8 @@ export function adaptarProductos(productosDB) {
     return {
       id: producto.id,
 
+      sku: producto.sku || null,
+
       n: producto.nombre,
 
       c: producto.categoria || "Sin categoría",

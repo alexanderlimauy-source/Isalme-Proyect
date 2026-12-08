@@ -165,6 +165,26 @@ h2{font-size:1.8rem;margin:0 0 24px;letter-spacing:-.02em;font-weight:700}
 .address-suggestions{display:grid;gap:4px;margin-top:5px;position:relative;z-index:2}
 .address-suggestion{padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:7px;background:var(--surface,#fff);color:inherit;text-align:left;cursor:pointer}
 .address-suggestion:hover{background:var(--accent-soft,#f3eee8)}
+.order-product-grid{display:grid;gap:0;margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.order-product-grid-head,.order-product-grid-row{display:grid;grid-template-columns:minmax(0,1fr) 80px 115px 115px 60px;gap:8px;align-items:center;padding:9px 10px}
+.order-product-grid-head{background:var(--accent-soft,#f3eee8);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+.order-product-grid-head b:last-child{font-size:0}
+.order-product-grid-row{border-top:1px solid var(--line);font-size:.9rem}
+.order-product-total{display:flex;justify-content:flex-end;align-items:center;gap:18px;border-top:1px solid var(--line);padding:10px;font-size:.95rem;background:var(--accent-soft,#f3eee8)}
+.order-product-total strong{font-size:1rem}
+.order-checkout-summary{display:grid;gap:6px;margin:12px 0 4px;padding:10px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--accent-soft,#f3eee8)}
+.order-checkout-summary>div{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.order-checkout-summary strong{font-weight:700}
+.order-product-remove{border:1px solid #e8bcbc;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;justify-self:center;align-self:center;background:#f9dede;color:#7d3333;font-size:1.05rem;line-height:1;cursor:pointer;padding:0;text-align:center;font-weight:600}
+.order-product-remove{background:#f9dede;border-color:#e8bcbc;color:#7d3333}
+.order-product-remove{font-size:0;color:transparent;position:relative;overflow:hidden}
+.order-product-remove::before{content:'×';font-size:1.05rem}
+.order-product-remove:hover{background:#f2caca}
+.order-product-remove::before{position:absolute;inset:0;display:grid;place-items:center;color:#7d3333;font-size:1.05rem;line-height:1;transform:none}
+.order-product-add{background:#dcefdc!important;border-color:#b9d8b9!important;color:#315a35!important}
+.order-product-add:hover{background:#cbe6cb!important}
+.order-product-quantity{width:5rem;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+@media (max-width:600px){.order-product-lines{grid-template-columns:minmax(0,1fr) 64px 72px}.order-product-lines .btn{grid-column:1/-1;width:max-content}.order-product-grid-head,.order-product-grid-row{grid-template-columns:minmax(0,1fr) 70px 90px 90px 52px;padding:8px 6px;gap:5px;font-size:.82rem}}
 .product-edit-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .product-edit-form small{display:block;color:var(--muted,#766f68);font-size:.8rem}
 .checkbox-label{display:flex!important;flex-direction:row;align-items:center;gap:8px}
@@ -199,7 +219,7 @@ h2{font-size:1.8rem;margin:0 0 24px;letter-spacing:-.02em;font-weight:700}
 .order-grid-head{font-size:.75rem;font-weight:700;background:var(--soft);border-radius:12px 12px 0 0}
 .order-grid-row:last-child{border-bottom:0}
 .order-grid>span,.order-grid-head>b{min-width:0;overflow-wrap:anywhere}
-.order-products-field{margin:12px 0}.order-products-field>strong{display:block;margin-bottom:6px}.order-product-lines{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}.order-product-lines label{flex:1 1 220px;margin:0}.order-product-lines label:nth-child(2){flex:0 1 110px}.order-product-lines .btn{flex:0 0 auto;margin:0 0 5px;white-space:nowrap}
+.order-products-field{margin:12px 0}.order-products-field>strong{display:block;margin-bottom:6px}.order-product-lines{display:grid;grid-template-columns:minmax(0,3fr) 72px 72px auto;align-items:end;gap:8px}.order-product-lines label{min-width:0;margin:0}.order-product-lines .btn{align-self:end;margin:0 0 1px;white-space:nowrap;height:42px}.order-product-lines input,.order-product-lines select{width:100%;height:48px;box-sizing:border-box}.order-product-stock{background:var(--soft)!important;color:var(--muted)!important}
 .order-grid small{display:block;margin-top:3px;font-size:.7rem;opacity:.7}
 .order-product-line{display:block;margin-bottom:3px}
 .purchase-invoice-cell{min-width:0}
@@ -340,6 +360,8 @@ h2{font-size:1.8rem;margin:0 0 24px;letter-spacing:-.02em;font-weight:700}
 .fav.on svg{fill:#b4533a;stroke:#b4533a}
 .fav svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round}
 .card h3{font-size:.98rem;margin:12px 0 0;font-weight:500}
+.product-sku{display:block;color:var(--muted,#76685d);font-size:.7rem;line-height:1.2;letter-spacing:.04em;margin-top:3px}
+.product-sku-detail{margin-top:-3px;margin-bottom:8px}
 .card .cat{font-size:.78rem;opacity:.7}
 .card .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
 .price{font-weight:700}
@@ -349,8 +371,6 @@ h2{font-size:1.8rem;margin:0 0 24px;letter-spacing:-.02em;font-weight:700}
 input,select,textarea{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 14px;width:100%;line-height:1.5;transition:border-color .2s,box-shadow .2s}
 .google-address-autocomplete{display:block;width:100%;min-height:48px;margin:0;background-color:var(--bg);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);font-family:Montserrat,system-ui,sans-serif;font-size:1rem;font-style:normal;font-weight:400;line-height:1.5;overflow:visible;transition:border-color .2s,box-shadow .2s}
 .google-address-autocomplete:focus-within{outline:none;border-color:var(--sand);box-shadow:0 0 0 3px rgba(188,144,106,.16)}
-.google-address-map{width:100%;height:230px;margin-top:4px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--soft)}
-.google-address-map[hidden]{display:none}
 textarea{min-height:96px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sand);box-shadow:0 0 0 3px rgba(188,144,106,.16)}
 .bar input{max-width:260px}.bar select{width:auto}

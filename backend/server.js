@@ -146,6 +146,48 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
+const ensureProductSkuPrefixTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "Productos_SKU_Prefijo" (
+      categoria_id INTEGER PRIMARY KEY REFERENCES categorias(id) ON DELETE CASCADE,
+      prefijo VARCHAR(8) NOT NULL UNIQUE CHECK (prefijo = UPPER(prefijo) AND length(prefijo) BETWEEN 2 AND 8)
+    )
+  `);
+  await pool.query(`
+    INSERT INTO "Productos_SKU_Prefijo" (categoria_id, prefijo)
+    SELECT valores.categoria_id, valores.prefijo
+    FROM (VALUES (1, 'COC'), (2, 'DEC'), (3, 'TEX'), (4, 'VEL'), (5, 'ORG')) AS valores(categoria_id, prefijo)
+    WHERE EXISTS (SELECT 1 FROM categorias c WHERE c.id = valores.categoria_id)
+    ON CONFLICT (categoria_id) DO NOTHING
+  `);
+};
+const crearSkuProducto = async (productoId, categoriaId) => {
+  const resultadoPrefijo = await pool.query(`SELECT prefijo FROM "Productos_SKU_Prefijo" WHERE categoria_id = $1`, [categoriaId]);
+  const prefijo = resultadoPrefijo.rows[0]?.prefijo || "PRO";
+  const sku = `${prefijo}-${String(productoId).padStart(6, "0")}`;
+  await pool.query(
+    `INSERT INTO "Productos_SKU" (producto_id, sku) VALUES ($1, $2) ON CONFLICT (producto_id) DO UPDATE SET sku = EXCLUDED.sku`,
+    [productoId, sku]
+  );
+  return sku;
+};
+const ensureProductSkuTable = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "Productos_SKU" (
+      id SERIAL PRIMARY KEY,
+      producto_id INTEGER NOT NULL UNIQUE REFERENCES productos(id) ON DELETE CASCADE,
+      sku VARCHAR(32) NOT NULL UNIQUE,
+      fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  const productosSinSku = await pool.query(`
+    SELECT p.id, p.categoria_id
+    FROM productos p
+    ORDER BY p.id
+  `);
+  for (const producto of productosSinSku.rows) await crearSkuProducto(producto.id, producto.categoria_id);
+};
+
 const ensureProductImagesTable = async () => {
   await pool.query(`ALTER TABLE productos ADD COLUMN IF NOT EXISTS precio_rebaja NUMERIC(10, 2)`);
   await pool.query(`
@@ -163,6 +205,12 @@ const ensureProductImagesTable = async () => {
     CREATE INDEX IF NOT EXISTS idx_producto_imagenes_producto_id
       ON producto_imagenes (producto_id, orden)
   `);
+};
+
+const ensureOrderTotalsColumns = async () => {
+  await pool.query(`ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS subtotal NUMERIC(12, 2)`);
+  await pool.query(`ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS costo_envio NUMERIC(12, 2)`);
+  await pool.query(`UPDATE pedidos SET subtotal = COALESCE(subtotal, total) WHERE subtotal IS NULL`);
 };
 
 const ensureShipmentsTable = async () => {
@@ -536,14 +584,14 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
       if (producto.stock < cantidad) throw Object.assign(new Error(`Stock insuficiente para el producto ${producto.id}`), { status: 409 });
       subtotal += Number(producto.precio) * cantidad;
     }
-    const envio = subtotal >= 3000 ? 0 : 250;
-    const total = subtotal + envio;
+    const costoEnvio = null;
+    const total = subtotal;
 
     const pedido = await client.query(
-      `INSERT INTO pedidos (usuario_id, nombre_cliente, email_cliente, telefono, direccion, tipo_entrega, estado, total)
-       VALUES ($1, $2, $3, $4, $5, $6, 'pendiente', $7)
-       RETURNING id, fecha, total, estado`,
-      [userId, nombre, email, telefono, direccion, tipoEntrega, total]
+      `INSERT INTO pedidos (usuario_id, nombre_cliente, email_cliente, telefono, direccion, tipo_entrega, estado, subtotal, costo_envio, total)
+       VALUES ($1, $2, $3, $4, $5, $6, 'pendiente', $7, $8, $9)
+       RETURNING id, fecha, subtotal, costo_envio, total, estado`,
+      [userId, nombre, email, telefono, direccion, tipoEntrega, subtotal, costoEnvio, total]
     );
     const pedidoId = pedido.rows[0].id;
 
@@ -670,7 +718,7 @@ app.get("/api/admin/pedidos", requireAuth, requireAdmin, async (req, res) => {
   try {
     const resultado = await pool.query(`
       SELECT pe.id, pe.usuario_id, pe.nombre_cliente, pe.email_cliente, pe.telefono,
-             pe.direccion, pe.tipo_entrega, pe.estado, pe.total, pe.fecha,
+             pe.direccion, pe.tipo_entrega, pe.estado, pe.subtotal, pe.costo_envio, pe.total, pe.fecha,
              re.id AS retiro_id, re.punto_retiro_id,
              pr.nombre AS punto_retiro_nombre,
              en.id AS envio_id, en.departamento, en.ciudad, en.calle,
@@ -1090,6 +1138,7 @@ app.get("/api/admin/productos", requireAuth, requireAdmin, async (req, res) => {
               ORDER BY cp.fecha_compra DESC NULLS LAST, cp.id_compra DESC
               LIMIT 1) AS valor_compra,
              p.activo, p.categoria_id,
+             (SELECT s.sku FROM "Productos_SKU" s WHERE s.producto_id = p.id) AS sku,
              CASE c.id WHEN 1 THEN 'Cocina' WHEN 2 THEN 'Decoración' WHEN 3 THEN 'Textiles' ELSE c.nombre END AS categoria,
              COALESCE((
                SELECT json_agg(json_build_object('id', pi.id, 'url', pi.url, 'orden', pi.orden) ORDER BY pi.orden)
@@ -1126,6 +1175,7 @@ app.post("/api/admin/productos", requireAuth, requireAdmin, async (req, res) => 
        RETURNING id, nombre, descripcion, precio, precio_rebaja, stock, categoria_id, imagen, activo`,
       [nombre, descripcion, precio, precioRebaja, stock, categoriaId, imagen]
     );
+    resultado.rows[0].sku = await crearSkuProducto(resultado.rows[0].id, categoriaId);
     productUploadDirectory(resultado.rows[0].id);
     res.status(201).json(resultado.rows[0]);
   } catch (error) {
@@ -1359,6 +1409,7 @@ app.get("/api/productos", async (req, res) => {
     p.imagen,
     p.activo,
     p.categoria_id,
+    (SELECT s.sku FROM "Productos_SKU" s WHERE s.producto_id = p.id) AS sku,
     CASE c.id WHEN 1 THEN 'Cocina' WHEN 2 THEN 'Decoración' WHEN 3 THEN 'Textiles' ELSE c.nombre END AS categoria,
     COALESCE((
       SELECT json_agg(
@@ -1387,7 +1438,10 @@ app.get("/api/productos", async (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 
-ensureProductImagesTable()
+ensureProductSkuPrefixTable()
+  .then(ensureProductSkuTable)
+  .then(ensureProductImagesTable)
+  .then(ensureOrderTotalsColumns)
   .then(ensureDepartmentsTable)
   .then(ensureLocalitiesTable)
   .then(ensurePickupPointsTable)
