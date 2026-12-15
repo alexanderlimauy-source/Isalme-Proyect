@@ -359,6 +359,7 @@ const ensurePickupPointsTable = async () => {
       fecha_creacion TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query(`ALTER TABLE puntos_retiro ADD COLUMN IF NOT EXISTS horarios TEXT`);
   await pool.query(`ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS punto_retiro_id INTEGER REFERENCES puntos_retiro(id)`);
 };
 
@@ -551,7 +552,14 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
   const direccion = tipoEntrega === "retiro"
     ? puntoRetiro ? [puntoRetiro.calle, puntoRetiro.numero, puntoRetiro.apartamento ? `AP ${puntoRetiro.apartamento}` : "", puntoRetiro.localidad, puntoRetiro.departamento].filter(Boolean).join(", ") : ""
     : [calle, numeroPuerta, apartamento ? `AP ${apartamento}` : ""].filter(Boolean).join(" ");
-  const metodoPago = String(req.body?.payment || "").trim();
+  const solicitado = String(req.body?.payment || "").trim().toLowerCase();
+  const metodoPago = new Map([
+    ["transferencia", "Transferencia Bancaria"],
+    ["transferencia bancaria", "Transferencia Bancaria"],
+    ["mercado_pago", "Mercado Pago"],
+    ["mercado pago", "Mercado Pago"]
+  ]).get(solicitado);
+  if (!metodoPago) return res.status(400).json({ error: "Seleccioná Transferencia Bancaria o Mercado Pago" });
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
 
   if (!nombre || !/^\S+@\S+\.\S+$/.test(email) || !telefono || !direccion || !items.length || (tipoEntrega === "envio" && (!Number.isInteger(departamentoId) || !Number.isInteger(localidadId) || !calle || !numeroPuerta)) || (tipoEntrega === "retiro" && !puntoRetiro)) {
@@ -584,7 +592,7 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
       if (producto.stock < cantidad) throw Object.assign(new Error(`Stock insuficiente para el producto ${producto.id}`), { status: 409 });
       subtotal += Number(producto.precio) * cantidad;
     }
-    const costoEnvio = null;
+    const costoEnvio = tipoEntrega === "envio" && req.user?.rol === "admin" && req.body?.freeShipping === true ? 0 : null;
     const total = subtotal;
 
     const pedido = await client.query(
@@ -619,7 +627,7 @@ app.post("/api/pedidos", optionalAuth, async (req, res) => {
 
     await client.query(
       "INSERT INTO pagos (pedido_id, metodo, estado) VALUES ($1, $2, 'pendiente')",
-      [pedidoId, metodoPago || "pendiente"]
+      [pedidoId, metodoPago]
     );
     await client.query("COMMIT");
     res.status(201).json({ order: pedido.rows[0] });
@@ -701,7 +709,7 @@ app.get("/api/admin/puntos-retiro", requireAuth, requireAdmin, async (req, res) 
     const resultado = await pool.query(`
       SELECT pr.id, pr.nombre, pr.departamento_id, pr.localidad_id,
              d.nombre AS departamento, l.nombre AS localidad,
-             pr.calle, pr.numero, pr.apartamento
+             pr.calle, pr.numero, pr.apartamento, pr.horarios
       FROM puntos_retiro pr
       JOIN departamentos d ON d.id = pr.departamento_id
       JOIN localidades l ON l.id = pr.localidad_id

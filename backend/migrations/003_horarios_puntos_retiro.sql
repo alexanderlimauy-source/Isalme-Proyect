@@ -1,0 +1,1 @@
+ALTER TABLE puntos_retiro ADD COLUMN IF NOT EXISTS horarios TEXT;

@@ -427,3 +427,21 @@ footer a{display:block;font-size:.9rem;text-decoration:none;padding:2px 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 header>a{text-decoration:none}header>a .logo{color:var(--sand-d)}
+
+.order-product-grid > p.muted { padding-inline-start: 12px; }
+
+.shipping-fields label.order-free-shipping { display:flex; flex-direction:row; align-items:center; gap:8px; grid-column:1/-1; cursor:pointer; }
+.shipping-fields label.order-free-shipping input[type=checkbox] { width:18px; height:18px; min-height:0; margin:0; cursor:pointer; }
+
+.pickup-fields fieldset { border:0; margin:0; padding:0; min-width:0 }
+.pickup-fields legend { padding:0; margin-bottom:8px; font-weight:600; font-size:14px }
+.pickup-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr)); gap:12px }
+.pickup-options label.pickup-card { display:flex; align-items:flex-start; flex-direction:row; gap:12px; margin:0; padding:16px; border:1px solid #dcd4cc; border-radius:12px; cursor:pointer; background:white; line-height:1.4 }
+.pickup-options .pickup-card input[type=radio] { width:17px; height:17px; min-height:0; margin:2px 0 0; flex:none; accent-color:#835238; cursor:pointer }
+.pickup-card > span { display:grid; gap:4px; font-weight:400; font-size:14px }
+.pickup-card strong { font-size:16px }
+.pickup-card small { text-transform:capitalize; color:#70645d; font-size:13px }
+.pickup-options label.pickup-card:hover { border-color:#aa8269 }
+.pickup-options label.pickup-card:has(:checked) { background:#fbf4ed; border-color:#835238; box-shadow:inset 0 0 0 1px #835238 }
+.pickup-card:has(:focus-visible) { outline:2px solid #835238; outline-offset:3px }
+.pickup-card .pickup-hours { white-space:pre-line; overflow-wrap:anywhere; font-size:13px; margin-top:4px; }
